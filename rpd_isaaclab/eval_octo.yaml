@@ -1,0 +1,57 @@
+server:
+  url: "http://localhost:8000"
+  # Hot-swapping a 547 MB checkpoint crashes the server.
+  # Launch docker with the checkpoint pre-loaded instead:
+  #
+  #   docker run -d --gpus all --name OctoVLA -p 8000:8000 \
+  #     -e OCTO_CHECKPOINT=/checkpoints/run1 \
+  #     -v C:/Users/nicol/Desktop/isaacsim/isaacsim/IsaacLab/datasets/checkpoints/run1:/checkpoints/run1 \
+  #     octo-server
+  load_checkpoint: false
+  checkpoint_path: "/checkpoints/run1"
+
+tasks:
+  push:
+    enabled: true
+    env_id: "Isaac-RPD-PushCube-Franka-IK-Rel-Play-v0"
+    task_text: "push the cube away from the robot base"
+    unnormalize_dataset: "push_a1"
+    num_runs: 3
+    episodes_per_run: 1000
+    action_scale_xyz: 1
+    action_scale_rot: 1
+
+  pick:
+    enabled: true
+    env_id: "Isaac-RPD-PickCube-Franka-IK-Rel-Play-v0"
+    task_text: "pick up the cube"
+    unnormalize_dataset: "pick_a1"
+    num_runs: 3
+    episodes_per_run: 1000
+    action_scale_xyz: 1
+    action_scale_rot: 1
+
+  pull:
+    enabled: true
+    env_id: "Isaac-RPD-PullCube-Franka-IK-Rel-Play-v0"
+    task_text: "pull the cube toward the robot base"
+    # No pull data in checkpoint — zero-shot transfer using push normalization stats.
+    unnormalize_dataset: "push_a1"
+    num_runs: 1
+    episodes_per_run: 500
+    action_scale_xyz: 1
+    action_scale_rot: 1
+
+eval:
+  num_envs: 8
+  camera_angle: 1
+  # A terminated step with reward >= this = success.
+  # push/pull success_bonus=300, pick=500; 100 safely separates both from noise.
+  success_reward_threshold: 100.0
+  request_timeout_s: 10
+  jpeg_quality: 85
+  # Sim steps at startup before querying Octo (lets camera buffer fill).
+  warmup_steps: 2
+  # Print a progress line every N completed episodes per run.
+  log_interval: 100
+  results_csv: "eval_octo_results.csv"

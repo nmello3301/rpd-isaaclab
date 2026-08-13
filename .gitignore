@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+env_*/
+.env
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Rollout / training artifacts (never commit — often GB in size)
+outputs/
+logs/
+datasets/
+runs/
+wandb/
+tb_logs/
+tensorboard/
+*.tfevents.*
+events.out.tfevents.*
+
+# Model checkpoints (users train their own)
+*.pt
+*.pth
+*.ckpt
+*.onnx
+exported/
+
+# Videos / images produced by record scripts
+*.mp4
+*.avi
+*.mov
+
+# Hydra
+.hydra/
+hydra.log
+
+# Local settings
+*.local.*

@@ -1,0 +1,115 @@
+# Pull Cube training — Batch 1 (baseline exploration).
+#
+# PushCube lesson: tanh goal-distance (cube_goal_distance_weight=8) was the
+# key signal that took success from 9.9% → 34.9%. The equivalent for pull is
+# pull_to_goal_coarse/fine. The old pull_cube_runs.yaml had this at weight=10
+# but ran with only 128 envs — far too few for signal. Scaling to 4096.
+#
+# Pull-specific requirements:
+#   1. Gripper MUST close: gripper_close_weight provides this incentive.
+#   2. Approach from far side: gripper_alignment_weight ensures EE is behind cube.
+#   3. Dense progress: cube_progress_weight per-step delta toward goal.
+#   4. Tanh goal distance: pull_to_goal_coarse gives full-range gradient.
+#   5. No vertical penalty wired in env — watch for lifting behavior.
+#
+# Run 1 (pull_b1_baseline):     standard design at 4096 envs (v1 scaled up)
+# Run 2 (pull_b1_strong_goal):  emphasize tanh goal distance (PushCube lesson)
+# Run 3 (pull_b1_milestone):    add milestone bonuses (PushCube lesson)
+
+task: Isaac-RPD-PullCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: standard design scaled to 4096 envs ─────────────────────────────
+  # Based on pull_dense_v1 but at proper training scale (128 → 4096 envs).
+  # All weights from original design preserved as anchor baseline.
+
+  - run_name: pull_b1_baseline
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    # Approach: guide EE to cube
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    # Alignment: EE must approach from far side of cube (x > cube_x)
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    # Grasp: close fingers when inside zone
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     20.0
+    # Progress: per-step delta toward goal
+    cube_progress_weight:     50.0
+    # Goal distance: tanh kernels
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    # Sparse success bonus
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    # Milestone bonuses OFF (anchor)
+    new_best_weight:          0.0
+    # Smoothness
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── Run 2: stronger goal distance (PushCube key lesson) ────────────────────
+  # PushCube: cube_goal_distance_weight=8, std=0.20 → 34.9% success.
+  # Applying same lesson: emphasize tanh pull-to-goal signal.
+  # pull_to_goal_coarse=15 with std=0.35 for full-range gradient (cube travels ~30cm).
+  # Reduce progress_weight slightly to avoid competing with goal distance.
+
+  - run_name: pull_b1_strong_goal
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     20.0
+    # Strong tanh goal distance — PushCube's winning ingredient
+    cube_progress_weight:     30.0
+    pull_std_coarse:          0.35
+    pull_to_goal_coarse:      15.0
+    pull_std_fine:            0.05
+    pull_to_goal_fine:        8.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    new_best_weight:          0.0
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── Run 3: baseline + milestone bonuses ────────────────────────────────────
+  # Adds new_best_distance_reward: one-time bonus each time cube sets a new
+  # closest-distance-to-goal record (fires per 2cm milestone).
+  # PushCube: milestone bonuses (25 per 2cm) helped the policy find sparse
+  # credit early in training when tanh rewards had weak gradient.
+
+  - run_name: pull_b1_milestone
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     20.0
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    # Milestone bonuses: +25 per 2cm new-best toward goal
+    new_best_weight:          25.0
+    new_best_std:             0.15
+    new_best_milestone_m:     0.02
+    action_rate:              -0.001
+    joint_vel:                -0.001

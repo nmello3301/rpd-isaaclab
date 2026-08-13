@@ -1,0 +1,39 @@
+services:
+  octo-inference:
+    image: octo-server
+    container_name: OctoVLA
+    ports:
+      - "8000:8000"
+    environment:
+      OCTO_CHECKPOINT: /checkpoints/run1
+    volumes:
+      # Point at whichever fine-tuned Octo checkpoint you want to serve.
+      - ./checkpoints/run1:/checkpoints/run1:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # One-shot fine-tuning job. Run with:
+  #   docker compose run --rm octo-finetune \
+  #     --dataset /workspace/datasets/pick_a1_tfds \
+  #     --steps 50000 \
+  #     --output /workspace/checkpoints/pick_a1
+  octo-finetune:
+    image: octo-server
+    entrypoint: ["python", "-m", "octo.finetune"]
+    volumes:
+      - ./datasets:/workspace/datasets
+      - ./checkpoints:/workspace/checkpoints
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    profiles: ["finetune"]

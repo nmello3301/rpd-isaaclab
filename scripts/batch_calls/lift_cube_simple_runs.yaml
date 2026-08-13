@@ -1,0 +1,136 @@
+# Batch training config — canonical lift rewards sweep
+#
+# Tunable knobs (all are RPD_REWARD_OVERRIDES keys):
+#
+#   reaching_weight / reaching_std
+#       Dense approach signal. Higher weight speeds up reaching but can
+#       overshadow the lift signal. Tighter std (e.g. 0.05) rewards only
+#       when very close; looser (0.1–0.3) gives gradient from further away.
+#
+#   lifting_weight / lifting_min_height
+#       Binary gate: 1.0 if cube Z > lifting_min_height, else 0.0.
+#       Dominates early training — lowering it can reveal goal-tracking
+#       gradient earlier; raising it makes the agent prioritise height first.
+#
+#   goal_tracking_weight / goal_tracking_std
+#       Coarse goal distance. Active only when cube is lifted. Large std (0.3)
+#       provides gradient from far away; combine with fine term for precision.
+#
+#   goal_tracking_fine_weight / goal_tracking_fine_std
+#       Fine goal distance. Tight std (0.05) rewards accurate placement.
+#       Increase weight to emphasise precision over raw lift count.
+#
+#   goal_min_height
+#       Shared height gate for both goal tracking terms. Raising this (e.g.
+#       0.10) forces the agent to lift higher before goal reward activates.
+#
+#   action_rate_weight / joint_vel_weight  (penalties, negative)
+#       Smoothness regularisers. Start near 0 then ramp with curriculum.
+#       Too aggressive early → agent freezes to avoid penalty.
+#
+# Run groups:
+#   baseline    — NVIDIA defaults, no changes (sanity check)
+#   reach_tight — tighter reaching kernel to force precise approach
+#   lift_heavy  — heavier lifting signal to prioritise height
+#   fine_heavy  — heavier fine goal-tracking for precise placement
+#   balanced    — increase both coarse and fine goal tracking
+
+task: Isaac-RPD-LiftCubeSimple-Franka-IK-Rel-v0
+experiment_name: rpd_lift_cube_simple
+
+runs:
+
+  # ── Baseline (NVIDIA defaults) ────────────────────────────────────────────
+
+  - run_name: baseline
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_weight:              1.0
+    reaching_std:                 0.1
+    lifting_weight:               15.0
+    lifting_min_height:           0.04
+    goal_tracking_weight:         16.0
+    goal_tracking_std:            0.3
+    goal_min_height:              0.04
+    goal_tracking_fine_weight:    5.0
+    goal_tracking_fine_std:       0.05
+    action_rate_weight:           -1.0e-4
+    joint_vel_weight:             -1.0e-4
+
+  # ── Tight reaching kernel ─────────────────────────────────────────────────
+  # Forces agent to position EE precisely before gripper closes.
+
+  - run_name: reach_tight
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_weight:              2.0
+    reaching_std:                 0.05
+    lifting_weight:               15.0
+    lifting_min_height:           0.04
+    goal_tracking_weight:         16.0
+    goal_tracking_std:            0.3
+    goal_min_height:              0.04
+    goal_tracking_fine_weight:    5.0
+    goal_tracking_fine_std:       0.05
+    action_rate_weight:           -1.0e-4
+    joint_vel_weight:             -1.0e-4
+
+  # ── Heavy lifting signal ──────────────────────────────────────────────────
+  # Emphasises getting the cube off the table first; goal signal secondary.
+
+  - run_name: lift_heavy
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_weight:              1.0
+    reaching_std:                 0.1
+    lifting_weight:               30.0
+    lifting_min_height:           0.04
+    goal_tracking_weight:         10.0
+    goal_tracking_std:            0.3
+    goal_min_height:              0.04
+    goal_tracking_fine_weight:    3.0
+    goal_tracking_fine_std:       0.05
+    action_rate_weight:           -1.0e-4
+    joint_vel_weight:             -1.0e-4
+
+  # ── Heavy fine goal tracking ──────────────────────────────────────────────
+  # Rewards precise placement strongly; cube must be lifted first (gate).
+
+  - run_name: fine_heavy
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_weight:              1.0
+    reaching_std:                 0.1
+    lifting_weight:               15.0
+    lifting_min_height:           0.04
+    goal_tracking_weight:         16.0
+    goal_tracking_std:            0.3
+    goal_min_height:              0.04
+    goal_tracking_fine_weight:    15.0
+    goal_tracking_fine_std:       0.05
+    action_rate_weight:           -1.0e-4
+    joint_vel_weight:             -1.0e-4
+
+  # ── Balanced scale-up ─────────────────────────────────────────────────────
+  # All positive rewards scaled up 2x; penalties unchanged.
+  # Tests whether absolute reward magnitude affects learning speed.
+
+  - run_name: balanced_2x
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_weight:              2.0
+    reaching_std:                 0.1
+    lifting_weight:               30.0
+    lifting_min_height:           0.04
+    goal_tracking_weight:         32.0
+    goal_tracking_std:            0.3
+    goal_min_height:              0.04
+    goal_tracking_fine_weight:    10.0
+    goal_tracking_fine_std:       0.05
+    action_rate_weight:           -1.0e-4
+    joint_vel_weight:             -1.0e-4

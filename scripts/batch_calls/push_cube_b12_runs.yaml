@@ -1,0 +1,136 @@
+# Push Cube training — Batch 12 (back to b10_simple + gentle overshoot fixes).
+#
+# B11 DIAGNOSIS (push_b11_brake, push_b11_brake_strong — both failed):
+#   brake=-500: Final 0.0%, brake=-800: Final 0.1%
+#   ROOT CAUSE: brake too strong. 1cm overshoot = -5/step × 460 steps = -2300 total
+#   vs milestone +25 per 2cm. Asymmetric risk/reward — policy learned "don't push."
+#
+# B10 BASELINE (push_b10_simple, cut at iter 1350 due to disk):
+#   5.93% at iter 1112, still improving.  Proved the 4-reward simplified design works.
+#   Policy could push but overshoots (56.7%) — needs a gentler stop signal.
+#
+# STRATEGY: restore b10_simple, test three gentle variants:
+#   Run 1 (b12_rerun):      exact b10_simple to 2000 iters (establish true ceiling)
+#   Run 2 (b12_goal_dist):  b10_simple + tanh goal proximity (implicit soft brake:
+#                            overshoot moves cube away from goal → reward drops naturally)
+#   Run 3 (b12_weak_brake): b10_simple + cube_past_goal_weight=-50 (10× weaker than b11)
+#                            1cm overshoot = -0.5/step = -230 total < success_bonus(500)
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: b10_simple rerun — exact baseline to full 2000 iters ────────────
+  # b10_simple was killed at iter ~1350 (disk space). Peak 5.93% at iter 1112.
+  # Re-running to 2000 to see if it keeps improving.  No overshoot brake.
+
+  - run_name: push_b12_rerun
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    # All other terms OFF
+    reaching_weight:              0.0
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    cube_past_goal_weight:        0.0
+    overshoot_penalty:            0.0
+    gripper_closed_weight:        0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 2: b10_simple + tanh goal proximity (implicit soft brake) ───────────
+  # Adds cube_goal_distance_weight=8.0 (tanh with std=0.20).
+  # When cube is at goal → reward near max.
+  # When cube overshoots → cube moves AWAY from goal → reward drops → implicit brake.
+  # Does NOT create a cliff penalty — just a continuous gradient toward goal.
+  # Weight=8 is ~half the b9 value (15); low enough not to dominate milestones.
+
+  - run_name: push_b12_goal_dist
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    # Tanh goal proximity — continuous pull toward goal, implicit soft brake
+    cube_goal_distance_weight:    8.0
+    cube_goal_distance_std:       0.20
+    # All other terms OFF
+    reaching_weight:              0.0
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_progress_weight:         0.0
+    cube_past_goal_weight:        0.0
+    overshoot_penalty:            0.0
+    gripper_closed_weight:        0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 3: b10_simple + very weak continuous brake (-50) ───────────────────
+  # Same as b11_brake but 10× weaker (−50 vs −500).
+  # 1cm past goal: -0.5/step × 460 steps = -230 total < success_bonus(500).
+  # Signal still exists but doesn't overwhelm the push reward.
+
+  - run_name: push_b12_weak_brake
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    # Weak continuous brake — 10× weaker than b11
+    cube_past_goal_weight:        -50.0
+    # All other terms OFF
+    reaching_weight:              0.0
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    overshoot_penalty:            0.0
+    gripper_closed_weight:        0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0

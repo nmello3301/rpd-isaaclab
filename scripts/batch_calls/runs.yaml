@@ -1,0 +1,268 @@
+# Batch training config — Systematic close-reward + curriculum sweep
+#
+# PROBLEM: agent positions correctly but never closes the gripper.
+# TWO levers:
+#   1. gripper_close_reward weight — must be large enough to dominate reward landscape.
+#   2. curriculum_grip_split > 0 — gives the agent a closed-grip start so close_reward
+#      fires at step 0, providing gradient BEFORE the arm drifts away.
+#      (Even if the binary action reopens the fingers on step 1, the step-0 gradient
+#       reinforces outputting close action in that state over many episodes.)
+#   3. grasp_zone_cm bumped to 5.0 for closed-grip runs to tolerate slight arm drift.
+#
+# Runs progress from "similar to current" (top) to "I'd be shocked if it doesn't grip" (bottom).
+#
+# Spawn mixes:
+#   gs=0.00, gp=0.70 →  0% closed,  70% open-grip,  30% normal
+#   gs=0.30, gp=0.80 → 24% closed,  56% open-grip,  20% normal
+#   gs=0.50, gp=0.90 → 45% closed,  45% open-grip,  10% normal
+#   gs=0.50, gp=0.95 → 47.5% closed, 47.5% open-grip, 5% normal
+
+runs:
+
+  # ── Conservative ─────────────────────────────────────────────────────────────
+
+  - run_name: gc75_gs0_gp70
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       75.0
+    closure_pressure_reward:    0.0
+    hold_reward:                50.0
+    lift_reward:                75.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              4.0
+    approach_zone_cm:           10.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.70
+    curriculum_grip_split:      0.00
+
+  - run_name: gc100_gs0_gp80
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       100.0
+    closure_pressure_reward:    0.0
+    hold_reward:                75.0
+    lift_reward:                75.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              4.0
+    approach_zone_cm:           10.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.80
+    curriculum_grip_split:      0.00
+
+  - run_name: gc150_gs0_gp85
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       150.0
+    closure_pressure_reward:    0.0
+    hold_reward:                75.0
+    lift_reward:                75.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              4.0
+    approach_zone_cm:           10.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.85
+    curriculum_grip_split:      0.00
+
+  # ── Closed-grip curriculum re-introduced ─────────────────────────────────────
+
+  - run_name: gc75_gs30_gp75
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       75.0
+    closure_pressure_reward:    0.0
+    hold_reward:                75.0
+    lift_reward:                50.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              5.0
+    approach_zone_cm:           12.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.75
+    curriculum_grip_split:      0.30
+
+  - run_name: gc100_gs30_gp80
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       100.0
+    closure_pressure_reward:    0.0
+    hold_reward:                100.0
+    lift_reward:                50.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              5.0
+    approach_zone_cm:           12.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.80
+    curriculum_grip_split:      0.30
+
+  - run_name: gc150_gs30_gp80
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       150.0
+    closure_pressure_reward:    0.0
+    hold_reward:                100.0
+    lift_reward:                75.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              5.0
+    approach_zone_cm:           12.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.80
+    curriculum_grip_split:      0.30
+
+  # ── Aggressive ───────────────────────────────────────────────────────────────
+
+  - run_name: gc200_gs50_gp85
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       200.0
+    closure_pressure_reward:    0.0
+    hold_reward:                100.0
+    lift_reward:                75.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              5.0
+    approach_zone_cm:           12.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.85
+    curriculum_grip_split:      0.50
+
+  - run_name: gc250_gs50_gp90
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       250.0
+    closure_pressure_reward:    0.0
+    hold_reward:                125.0
+    lift_reward:                50.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              5.0
+    approach_zone_cm:           12.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.90
+    curriculum_grip_split:      0.50
+
+  # ── Shock therapy ─────────────────────────────────────────────────────────────
+
+  - run_name: gc300_gs50_gp90
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              2.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       300.0
+    closure_pressure_reward:    0.0
+    hold_reward:                150.0
+    lift_reward:                50.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              5.0
+    approach_zone_cm:           12.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.90
+    curriculum_grip_split:      0.50
+
+  - run_name: gc500_gs50_gp95
+    reward_mode: custom
+    seed: 42
+    num_envs: 1024
+    max_iterations: 2000
+    reaching_cube:              1.0
+    gripper_open_reward:        3.0
+    gripper_close_reward:       500.0
+    closure_pressure_reward:    0.0
+    hold_reward:                200.0
+    lift_reward:                25.0
+    lift_normaliser_scale:      2.0
+    action_rate:                -0.001
+    joint_vel:                  -0.001
+    success_bonus:              500.0
+    grasp_zone_cm:              5.0
+    approach_zone_cm:           12.0
+    settle_time_s:              2.0
+    goal_height_m:              0.20
+    tolerance_goal:             0.04
+    seconds_at_goal:            3.0
+    curriculum_grasp_prob:      0.95
+    curriculum_grip_split:      0.50

@@ -1,0 +1,77 @@
+# Push Cube — dense reward runs (v2 architecture).
+#
+# Changes vs original push runs:
+#   - cube_progress reward: per-step delta distance → gradient everywhere
+#   - push_std_coarse widened: 0.15 → 0.30 (active across full 30 cm path)
+#   - gripper_alignment reward: EE behind cube × proximity scaling
+#   - previous_action added to observations: 13D → 20D
+#
+# Three runs sweep the progress reward weight. gripper_alignment_weight is fixed
+# at 3.0 (default in env_cfg) across all runs — it's a mild shaping signal.
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── v1: moderate progress reward ─────────────────────────────────────────
+
+  - run_name: push_dense_v1
+    seed: 42
+    num_envs: 128
+    max_iterations: 2000
+    video: false
+    reaching_weight:          2.0
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    cube_progress_weight:     50.0
+    push_std_coarse:          0.30
+    push_to_goal_coarse:      10.0
+    push_std_fine:            0.03
+    push_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── v2: strong progress reward — main hypothesis ─────────────────────────
+
+  - run_name: push_dense_v2
+    seed: 42
+    num_envs: 128
+    max_iterations: 2000
+    video: false
+    reaching_weight:          2.0
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    cube_progress_weight:     100.0
+    push_std_coarse:          0.30
+    push_to_goal_coarse:      10.0
+    push_std_fine:            0.03
+    push_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── v3: very strong progress + extra smoothing ────────────────────────────
+
+  - run_name: push_dense_v3
+    seed: 42
+    num_envs: 128
+    max_iterations: 2000
+    video: false
+    reaching_weight:          2.0
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    cube_progress_weight:     150.0
+    push_std_coarse:          0.35
+    push_to_goal_coarse:      10.0
+    push_std_fine:            0.03
+    push_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.003
+    joint_vel:                -0.003

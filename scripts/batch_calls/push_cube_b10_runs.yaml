@@ -1,0 +1,143 @@
+# Push Cube training — Batch 10 (simplified reward design).
+#
+# MOTIVATION (from b9 analysis):
+#   All previous batches used complex multi-term shaping that was hard to
+#   balance.  Best genuine push: 6.9% (b6_nopick).  Ceiling may be due to
+#   competing gradients confusing the policy rather than a missing signal.
+#
+# NEW DESIGN — 4 rewards only:
+#   1. gripper_contact_reward   — small constant +signal when EE is within
+#                                  8 cm of the cube (incentivise staying close).
+#   2. new_best_distance_reward — one-time milestone bonus each time cube moves
+#                                  2 cm closer to goal (sparse, non-hackable).
+#   3. ee_above_cube_penalty    — proportional penalty for EE above cube height
+#                                  (discourages overhead/pick approaches).
+#   4. flat_goal_success_bonus  — large sparse bonus when cube reaches goal.
+#
+# Anti-exploit kept:
+#   - cube_lift_penalty: cube raised above 7 cm → -20 (prevents grasping)
+#   - object_overshot termination: episode ends if cube overshoots by >5 cm
+#
+# Run 1 (push_b10_simple): baseline simplified rewards.
+# Run 2 (push_b10_simple2): same but stronger milestone + tighter height margin.
+# Run 3 (push_b10_reach): adds a small tanh reaching signal (weight=2) as a
+#                          long-range navigation hint.
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: pure simplified design ──────────────────────────────────────────
+  # Exactly 4 reward signals as specified.  All other shaped rewards = 0.
+
+  - run_name: push_b10_simple
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    # 1. Constant proximity signal when EE is within 8 cm of cube
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    # 2. One-time 2 cm milestone bonus toward goal
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    # 3. Penalty for EE above cube height (0 cm margin = fires immediately above)
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    # 4. Large success bonus
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    # Anti-exploit
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    # All shaped terms OFF
+    reaching_weight:              0.0
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    cube_past_goal_weight:        0.0
+    gripper_closed_weight:        0.0
+    overshoot_penalty:            0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 2: stronger milestones + tight height margin ───────────────────────
+  # Larger milestone weight to give stronger credit-assignment signal.
+  # 2 cm margin on height penalty so the EE can hover slightly above the cube
+  # without burning reward — avoids over-constraining approach height.
+
+  - run_name: push_b10_simple2
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    new_best_weight:              40.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.02   # 2 cm tolerance above cube
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    reaching_weight:              0.0
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    cube_past_goal_weight:        0.0
+    gripper_closed_weight:        0.0
+    overshoot_penalty:            0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 3: simplified + small tanh reaching as long-range hint ─────────────
+  # Adds a small reaching_weight=2.0 as a long-range navigation hint.
+  # The sigmoid contact reward only provides gradient within ~20 cm of the cube;
+  # tanh reaching (std=0.25) provides a gentle pull from farther away.
+  # Tests whether minimal reaching shaping helps without dominating.
+
+  - run_name: push_b10_reach
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    # Small tanh reaching as long-range navigation hint only
+    reaching_weight:              2.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    cube_past_goal_weight:        0.0
+    gripper_closed_weight:        0.0
+    overshoot_penalty:            0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0

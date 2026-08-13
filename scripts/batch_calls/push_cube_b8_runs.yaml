@@ -1,0 +1,137 @@
+# Push Cube training runs — Batch 8 (two-phase approach: align-behind + low-height push).
+#
+# BATCH 7 STATUS: push_b7_* — queued (awaiting b6_closed completion).
+#   Batch 7 tests overshoot_penalty=-200 with lift penalty; see push_cube_runs.yaml.
+#
+# STRATEGY: Teach the full two-phase pushing behaviour explicitly.
+#
+#   Phase 1 — Align behind the cube at table height:
+#     gripper_behind_cube_reward: EE behind cube relative to goal direction
+#     ee_height_at_cube_reward:   EE at cube's resting height (~5.5 cm)
+#
+#   Phase 2 — Push forward:
+#     cube_goal_distance:         dense tanh kernel, cube → goal
+#     contact_progress:           per-step progress only while EE touches cube
+#
+#   Anti-exploit guards:
+#     cube_lift_penalty=-20:      cube_z > 7 cm → episode unproductive
+#     overshoot_penalty=-200:     cube overshoots goal in X → episode ends
+#
+# The two approach rewards together constrain the solution space:
+#   • alignment alone would still allow top-down approaches
+#   • height alone would still allow side approaches from the wrong direction
+#   • both together force: come from behind, stay low, then push
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: alignment + height, no contact gate ─────────────────────────────
+  # Pure two-phase shaping without contact-gating.  The agent gets credit for
+  # the right approach angle (alignment) AND the right approach height (ee_height).
+  # cube_goal_distance provides dense goal-tracking.
+
+  - run_name: push_b8_approach
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    # Phase 1: approach shaping
+    reaching_weight:              3.0     # reduced — alignment covers the approach
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0     # strong: behind the cube
+    alignment_std:                0.15
+    ee_height_weight:             4.0     # NEW: at table height when near cube
+    ee_target_height:             0.055   # cube resting z (m)
+    ee_height_std:                0.03    # 3 cm tolerance
+    ee_proximity_std:             0.20    # gradient active within 20 cm
+    gripper_closed_weight:        2.0     # flat push surface
+    # Phase 2: goal tracking
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    20.0
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0     # off — replaced by tanh kernel
+    # Anti-exploit
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    overshoot_penalty:            -200.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 2: + contact-gated progress ────────────────────────────────────────
+  # Adds contact_gated_cube_progress: cube progress reward is only given while
+  # the EE is within 8 cm of the cube.  This prevents one-tap-and-retreat and
+  # rewards maintaining contact throughout the push.
+
+  - run_name: push_b8_contact
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    reaching_weight:              3.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0
+    alignment_std:                0.15
+    ee_height_weight:             4.0
+    ee_target_height:             0.055
+    ee_height_std:                0.03
+    ee_proximity_std:             0.20
+    gripper_closed_weight:        2.0
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    15.0    # slightly reduced — contact_progress shares load
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0
+    contact_progress_weight:      50.0    # per-step progress while in contact (m/step scale)
+    contact_threshold_m:          0.08    # 8 cm contact zone
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    overshoot_penalty:            -200.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 3: + milestone bonus ────────────────────────────────────────────────
+  # Adds new_best_distance milestones: one-shot bonus each time the cube sets a
+  # new closest approach to the goal (2 cm bands).  Bonus grows with proximity:
+  # small when far, up to ~0.8 when nearly there.  Complements the tanh kernel
+  # with a credit-assignment signal that fires exactly when progress happens.
+
+  - run_name: push_b8_full
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    reaching_weight:              3.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0
+    alignment_std:                0.15
+    ee_height_weight:             4.0
+    ee_target_height:             0.055
+    ee_height_std:                0.03
+    ee_proximity_std:             0.20
+    gripper_closed_weight:        2.0
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    15.0
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0
+    contact_progress_weight:      50.0
+    contact_threshold_m:          0.08
+    new_best_weight:              10.0    # milestone bonus: ~0.4–0.8 per new best
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    overshoot_penalty:            -200.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0

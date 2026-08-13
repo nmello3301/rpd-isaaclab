@@ -1,0 +1,92 @@
+# Push Cube training — Batch 8 runs 2+3 (overshoot fix).
+#
+# B8_APPROACH DIAGNOSIS (iter 1550):
+#   Success: 5.18%  Overshoot: 40.7%
+#   Root cause: tanh distance kernel doesn't penalise overshooting.
+#   Terminal -200 penalty is discounted ~0.007x by γ^500 — dense approach
+#   rewards dominate and the policy just slams through the goal.
+#
+# FIX STRATEGY:
+#   1. Replace tanh distance with per-step PROGRESS reward.
+#      cube_goal_progress > 0 when cube moves toward goal,
+#      cube_goal_progress < 0 when cube moves AWAY (overshoot).
+#      This is felt every step, not just at episode end — γ discount doesn't bury it.
+#   2. Tighten overshoot_m: 0.02 m (was 0.05).  Catch over-pushes earlier.
+#   3. Stronger overshoot_penalty: -400 (was -200).
+#   4. Shorter episodes: 7 s (was 10 s).  Reduces γ^T discount on terminal reward.
+#
+# Run 1 (push_b8_progress): pure progress-reward replacement.
+# Run 2 (push_b8_tight):    + tighter overshoot + shorter episode.
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: progress reward instead of tanh distance ────────────────────────
+  # Replaces cube_goal_distance (tanh kernel, no overshoot penalty) with
+  # cube_progress (per-step Δdistance).  When cube overshoots, progress is
+  # negative — the policy feels the cost each step, not just at termination.
+
+  - run_name: push_b8_progress
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    # Phase 1: approach shaping (unchanged from b8_approach)
+    reaching_weight:              3.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0
+    alignment_std:                0.15
+    ee_height_weight:             4.0
+    ee_target_height:             0.055
+    ee_height_std:                0.03
+    ee_proximity_std:             0.20
+    gripper_closed_weight:        2.0
+    # Phase 2: per-step progress instead of tanh kernel
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    0.0     # OFF — replaced by progress
+    cube_progress_weight:         60.0   # per-step Δdist; negative when overshooting
+    # Anti-exploit
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.02   # tighter: 2 cm past goal → terminate
+    overshoot_penalty:            -300.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 2: tight overshoot + shorter episode ────────────────────────────────
+  # Combines progress reward with a tight termination window (1 cm) and shorter
+  # episodes (7 s) so the terminal reward is discounted less.
+  # Also keeps the tanh distance kernel as a complementary signal — both reward
+  # being close to goal AND penalise moving away each step.
+
+  - run_name: push_b8_tight
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             7.0    # shorter → terminal signal less discounted
+    reaching_weight:              3.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0
+    alignment_std:                0.15
+    ee_height_weight:             4.0
+    ee_target_height:             0.055
+    ee_height_std:                0.03
+    ee_proximity_std:             0.20
+    gripper_closed_weight:        2.0
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    10.0   # reduced — progress takes the main load
+    cube_goal_distance_std:       0.20
+    cube_progress_weight:         60.0
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.01   # 1 cm — nearly no tolerance
+    overshoot_penalty:            -400.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0

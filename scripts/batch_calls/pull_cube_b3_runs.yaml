@@ -1,0 +1,115 @@
+# Pull Cube training -- Batch 3 (no-grip + entropy fix).
+#
+# B2 LESSONS:
+#   pull_b2_no_grip     (close=0,  open=0):   Peak 11.0% (iter 1087), Final 7.3%  -- BEST
+#   pull_b2_open_palm   (close=-5, open=+5):  Peak  6.5% (iter 1410), Final 4.8%  -- WORSE
+#   pull_b2_strong_align (close=-5, open=+3): pending
+#
+#   KEY FINDING: gripper_open_weight=5 was COUNTERPRODUCTIVE.
+#   The 5-10cm approach zone reward taught the policy to linger/hover for the open
+#   reward instead of pushing forward into contact. Simple no-grip (weight=0) wins.
+#
+# FIXES for B3:
+#   1. entropy_coef: 0.006 -> 0.02 in PPO cfg (already applied) -- prevents collapse
+#   2. NO gripper_open_weight (drop it entirely)
+#   3. Use pull_b2_no_grip as the base reward config
+#
+# Run 1: exact no_grip + entropy fix (should sustain peak 11% through 2000 iters)
+# Run 2: no_grip + milestone bonuses (new_best_weight=25, like PushCube b12 winner)
+# Run 3: no_grip + stronger goal signal (pull_to_goal_coarse=15, std=0.35)
+
+task: Isaac-RPD-PullCube-Franka-IK-Rel-v0
+
+runs:
+
+  # -- Run 1: exact no_grip base + entropy fix --------------------------------
+  # pull_b2_no_grip config unchanged. Entropy fix (coef 0.006->0.02) is the
+  # only change -- expected to sustain the 11% peak past iter 1087.
+
+  - run_name: pull_b3_no_grip
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     0.0
+    gripper_open_weight:      0.0
+    cube_max_height:          0.07
+    cube_lift_penalty:        -20.0
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    new_best_weight:          0.0
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # -- Run 2: no_grip + milestone bonuses -------------------------------------
+  # Adds new_best_distance_reward: one-time bonus per 2cm milestone toward goal.
+  # PushCube b12 lesson: milestone bonuses helped the policy find sparse credit
+  # early in training when tanh rewards had weak gradient. Same principle applies.
+  # PushCube winning config used new_best_weight=25, new_best_std=0.15.
+
+  - run_name: pull_b3_milestones
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     0.0
+    gripper_open_weight:      0.0
+    cube_max_height:          0.07
+    cube_lift_penalty:        -20.0
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    new_best_weight:          25.0
+    new_best_std:             0.15
+    new_best_milestone_m:     0.02
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # -- Run 3: no_grip + stronger goal signal ----------------------------------
+  # Increases pull_to_goal_coarse from 10 -> 15 with wider std (0.35) to give
+  # a full-range gradient across the ~30cm pull distance. Reduces cube_progress
+  # slightly (50->30) to avoid competing signals.
+
+  - run_name: pull_b3_strong_goal
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     0.0
+    gripper_open_weight:      0.0
+    cube_max_height:          0.07
+    cube_lift_penalty:        -20.0
+    cube_progress_weight:     30.0
+    pull_std_coarse:          0.35
+    pull_to_goal_coarse:      15.0
+    pull_std_fine:            0.05
+    pull_to_goal_fine:        8.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    new_best_weight:          0.0
+    action_rate:              -0.001
+    joint_vel:                -0.001

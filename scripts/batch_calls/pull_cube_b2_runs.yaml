@@ -1,0 +1,115 @@
+# Pull Cube training -- Batch 2 (no-grip open-palm pull strategy).
+#
+# B1 DIAGNOSIS (pull_b1_baseline, 12.3% final):
+#   Policy learned grip-and-drag: gripper_close_weight=20 rewarded closing fingers
+#   inside the 5cm grasp zone -> arm collapses under load, episodic failures.
+#   Also no cube lift penalty -> policy free to lift cube during drag.
+#
+# FIX: redesign to push from behind with open palm (like PushCube but reversed):
+#   1. gripper_close_weight: 0 or negative  -- remove/penalize gripping incentive
+#   2. gripper_open_weight > 0              -- reward open fingers in approach zone
+#   3. cube_lift_penalty < 0               -- penalize cube rising above 7 cm
+#
+# NOTE: env cfg was extended to support gripper_open_weight, approach_zone_cm,
+#       and cube_lift_penalty YAML overrides.
+#
+# Run 1 (pull_b2_no_grip):      minimal fix -- remove gripping incentive + add lift penalty
+# Run 2 (pull_b2_open_palm):    active fix -- penalize gripping + reward open palm + lift penalty
+# Run 3 (pull_b2_strong_align): penalize grip + doubled alignment weight for strict positioning
+
+task: Isaac-RPD-PullCube-Franka-IK-Rel-v0
+
+runs:
+
+  # -- Run 1: remove gripping incentive only ------------------------------------
+  # Exact b1_baseline but gripper_close_weight=0 and cube_lift_penalty=-20.
+  # Hypothesis: without gripping reward the policy will still approach from behind
+  # and find the open-palm contact naturally via alignment + progress signals.
+
+  - run_name: pull_b2_no_grip
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     0.0
+    gripper_open_weight:      0.0
+    cube_max_height:          0.07
+    cube_lift_penalty:        -20.0
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    new_best_weight:          0.0
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # -- Run 2: active open-palm strategy -----------------------------------------
+  # Penalize gripper closing AND reward keeping fingers open during approach.
+  # gripper_close_weight=-5: penalizes closed fingers near cube each step.
+  # gripper_open_weight=5: rewards open fingers in the 5-10cm approach zone.
+  # Combined: policy learns to approach with palm flat against cube face.
+
+  - run_name: pull_b2_open_palm
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    approach_zone_cm:         10.0
+    gripper_close_weight:     -5.0
+    gripper_open_weight:      5.0
+    cube_max_height:          0.07
+    cube_lift_penalty:        -20.0
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    new_best_weight:          0.0
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # -- Run 3: stronger alignment + penalized grip --------------------------------
+  # Same as Run 2 but doubles alignment_weight and tightens alignment_std.
+  # Strict alignment (EE must be precisely behind cube at contact range)
+  # combined with no-grip produces a solid batting contact toward goal.
+
+  - run_name: pull_b2_strong_align
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 6.0
+    alignment_std:            0.05
+    grasp_zone_cm:            5.0
+    approach_zone_cm:         10.0
+    gripper_close_weight:     -5.0
+    gripper_open_weight:      3.0
+    cube_max_height:          0.07
+    cube_lift_penalty:        -20.0
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    new_best_weight:          0.0
+    action_rate:              -0.001
+    joint_vel:                -0.001

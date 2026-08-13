@@ -1,0 +1,132 @@
+# Push Cube training — Batch 9 (continuous past-goal penalty).
+#
+# B8 DIAGNOSIS:
+#   b8_approach: 4.0% final — alignment+height works but 40% overshoot
+#   b8_progress: ~2.5% final — progress reward too conservative, less success
+#   ROOT CAUSE: no reward teaches the arm to STOP after cube reaches goal.
+#   Terminal -200/-300 penalty is discounted ~0.007x at episode end (γ^500).
+#
+# FIX: cube_past_goal_penalty — continuous per-step cost from the moment
+#   cube_x crosses goal_x.  penalty = (cube_x - goal_x).clamp(0) × weight.
+#   This fires EVERY STEP the cube is past goal (not just at termination),
+#   so the policy feels it without γ discount.  With weight=-500 and cube
+#   1cm past goal: -5 per step, vs approach reward of ~0.002/step — strong signal.
+#
+# Run 1 (push_b9_brake): pure continuous penalty, keep tanh distance + alignment.
+# Run 2 (push_b9_brake2): stronger penalty + tighter overshoot threshold.
+# Run 3 (push_b9_full): brake + shorter episode + milestone bonus.
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: continuous past-goal penalty ────────────────────────────────────
+  # Adds cube_past_goal_penalty alongside the existing tanh distance kernel.
+  # weight=-500 means 1 cm past goal = -5/step continuously until episode ends.
+  # The policy must learn to stop the push before cube_x reaches goal_x.
+
+  - run_name: push_b9_brake
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    # Approach shaping
+    reaching_weight:              3.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0
+    alignment_std:                0.15
+    ee_height_weight:             4.0
+    ee_target_height:             0.055
+    ee_height_std:                0.03
+    ee_proximity_std:             0.20
+    gripper_closed_weight:        2.0
+    # Goal tracking
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    15.0
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0
+    # NEW: continuous per-step brake once cube passes goal
+    cube_past_goal_weight:        -500.0
+    # Anti-exploit
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    overshoot_penalty:            -200.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 2: stronger brake + tighter termination ─────────────────────────────
+  # Scales up the continuous penalty and tightens the termination window.
+  # overshoot_m=0.03: episode ends only 3 cm past goal — barely any time to
+  # accumulate braking signal before termination, so the penalty must be
+  # strong enough to fire at the approach phase.
+
+  - run_name: push_b9_brake2
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    reaching_weight:              3.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0
+    alignment_std:                0.15
+    ee_height_weight:             4.0
+    ee_target_height:             0.055
+    ee_height_std:                0.03
+    ee_proximity_std:             0.20
+    gripper_closed_weight:        2.0
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    15.0
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0
+    cube_past_goal_weight:        -1000.0  # 1 cm past = -10/step
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.03    # tighter window (was 0.05)
+    overshoot_penalty:            -300.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 3: brake + short episode + milestone ────────────────────────────────
+  # Shorter episode (7s) reduces γ^T discount on all terminal signals.
+  # Milestone bonus rewards each new-closest-approach to goal — gives extra
+  # credit-assignment signal for getting the cube incrementally closer.
+  # Also adds progress reward (moderate) to complement the distance kernel.
+
+  - run_name: push_b9_full
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             7.0
+    reaching_weight:              3.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     5.0
+    alignment_std:                0.15
+    ee_height_weight:             4.0
+    ee_target_height:             0.055
+    ee_height_std:                0.03
+    ee_proximity_std:             0.20
+    gripper_closed_weight:        2.0
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    12.0
+    cube_goal_distance_std:       0.20
+    cube_progress_weight:         30.0    # moderate — complements distance
+    cube_past_goal_weight:        -800.0
+    new_best_weight:              8.0     # milestone bonus for new-best distances
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.03
+    overshoot_penalty:            -300.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0

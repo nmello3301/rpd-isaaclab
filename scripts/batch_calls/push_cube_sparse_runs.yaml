@@ -1,0 +1,87 @@
+# Push Cube — sparse reward runs.
+#
+# Reward structure: two signals only.
+#   1. gripper_contact  : ~1.0 when EE is within contact_threshold of cube, ~0.0
+#                         otherwise.  Narrow sigmoid boundary (~2 cm band) gives
+#                         just enough gradient to guide exploration toward the cube
+#                         without rewarding the full workspace.
+#   2. contact_progress : per-step decrease in cube-goal distance, ONLY while EE
+#                         is in contact.  Prevents the agent from tapping the cube
+#                         once and retreating to collect passive reward.
+#   3. success_bonus    : sparse 300 on goal reach (unchanged).
+#
+# All dense rewards are disabled (weight=0):
+#   reaching_object, gripper_alignment, cube_progress (ungated), push_to_goal_*
+#
+# Three runs vary the contact threshold and the relative weight between
+# contact reward and progress reward.
+#
+#   sparse_v1  — standard threshold (8 cm), balanced contact vs progress
+#   sparse_v2  — wider threshold (12 cm), easier to discover contact
+#                  good first run if sparse_v1 fails to find contact at all
+#   sparse_v3  — standard threshold, progress-dominant: once contact is made
+#                  the agent is strongly pulled toward moving the cube
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+experiment_name: rpd_push_cube_sparse
+
+runs:
+
+  # ── sparse_v1: balanced, 8 cm contact threshold ───────────────────────────
+
+  - run_name: push_sparse_v1
+    seed: 42
+    num_envs: 512
+    max_iterations: 2000
+    video: false
+    # disable all dense rewards
+    reaching_weight:          0.0
+    gripper_alignment_weight: 0.0
+    cube_progress_weight:     0.0
+    # sparse rewards only
+    contact_threshold_m:      0.08      # 8 cm: generous enough to cover finger tips
+    contact_sharpness:        20.0      # ~2 cm sigmoid band
+    contact_weight:           5.0       # reward for maintaining contact
+    contact_progress_weight:  100.0     # reward per cm of cube displacement while touching
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── sparse_v2: wider threshold — easier to discover contact ───────────────
+
+  - run_name: push_sparse_v2
+    seed: 42
+    num_envs: 512
+    max_iterations: 2000
+    video: false
+    reaching_weight:          0.0
+    gripper_alignment_weight: 0.0
+    cube_progress_weight:     0.0
+    contact_threshold_m:      0.12      # 12 cm: EE "touching" even with slight misalignment
+    contact_sharpness:        15.0      # slightly wider sigmoid band
+    contact_weight:           5.0
+    contact_progress_weight:  100.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── sparse_v3: progress-dominant once contact is made ─────────────────────
+
+  - run_name: push_sparse_v3
+    seed: 42
+    num_envs: 512
+    max_iterations: 2000
+    video: false
+    reaching_weight:          0.0
+    gripper_alignment_weight: 0.0
+    cube_progress_weight:     0.0
+    contact_threshold_m:      0.08
+    contact_sharpness:        20.0
+    contact_weight:           2.0       # lighter contact reward
+    contact_progress_weight:  200.0     # 2× v1: strong push once touching
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.001
+    joint_vel:                -0.001

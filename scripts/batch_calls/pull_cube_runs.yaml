@@ -1,0 +1,93 @@
+# Pull Cube training runs — dense reward architecture.
+#
+# New rewards vs original runs:
+#   - gripper_alignment: EE approaches cube from the far side (away from robot),
+#     so a forward push actually drags the cube toward the robot/goal.
+#     Scaled by proximity — matters most at contact range.
+#   - cube_progress: per-step delta distance to goal, gives gradient everywhere.
+#   - pull_std_coarse widened: 0.15 → 0.30 (active across full 30 cm pull distance).
+#   - previous_action added to observations: 13D → 20D.
+#
+# Pull is harder than push: the robot must (1) approach from the correct side,
+# (2) close fingers around the cube, then (3) drag it back.  The three runs
+# explore the balance between gripper_close (ensures grip) and cube_progress
+# (ensures movement), with gripper_alignment kept constant.
+#
+# Run design:
+#   pull_dense_v1  — balanced: moderate close + moderate progress
+#   pull_dense_v2  — grip-first: strong close reward, then progress pulls it home
+#   pull_dense_v3  — progress-first: strong progress signal, lighter close weight
+#                    (tests whether progress alone is enough to induce grasping)
+
+task: Isaac-RPD-PullCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── v1: balanced grip + progress ─────────────────────────────────────────
+
+  - run_name: pull_dense_v1
+    seed: 42
+    num_envs: 128
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     20.0
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── v2: grip-first — strong close, then drag ─────────────────────────────
+
+  - run_name: pull_dense_v2
+    seed: 42
+    num_envs: 128
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 3.0
+    alignment_std:            0.10
+    grasp_zone_cm:            6.0       # slightly wider zone: more forgiving on approach
+    gripper_close_weight:     40.0      # 2× v1: grip is the bottleneck, emphasize it
+    cube_progress_weight:     50.0
+    pull_std_coarse:          0.30
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.001
+    joint_vel:                -0.001
+
+  # ── v3: progress-first — can strong delta signal induce implicit grasping? ─
+
+  - run_name: pull_dense_v3
+    seed: 42
+    num_envs: 128
+    max_iterations: 2000
+    video: false
+    reaching_weight:          1.5
+    reaching_std:             0.10
+    gripper_alignment_weight: 4.0       # slightly stronger alignment nudge
+    alignment_std:            0.12
+    grasp_zone_cm:            5.0
+    gripper_close_weight:     10.0      # 0.5× v1: minimal explicit close signal
+    cube_progress_weight:     100.0     # 2× v1: progress is the dominant reward
+    pull_std_coarse:          0.35
+    pull_to_goal_coarse:      10.0
+    pull_std_fine:            0.03
+    pull_to_goal_fine:        5.0
+    success_bonus:            300.0
+    goal_threshold:           0.03
+    action_rate:              -0.002
+    joint_vel:                -0.002

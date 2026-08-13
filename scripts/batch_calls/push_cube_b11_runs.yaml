@@ -1,0 +1,136 @@
+# Push Cube training — Batch 11 (simplified rewards + continuous brake).
+#
+# B10 DIAGNOSIS (push_b10_simple, iter 1112/2000):
+#   Success: 5.93%, Overshoot: 56.7%, Timeout: 33.4%
+#   The 4-reward simplified design worked — policy clearly learned to push.
+#   Missing piece: no signal to stop once cube crosses goal_x.
+#   Policy overshoots in 57% of episodes.
+#
+# FIX: add cube_past_goal_weight (continuous brake) to the simplified base.
+#   - Keeps all 4 simplified rewards intact
+#   - Adds per-step penalty proportional to (cube_x - goal_x).clamp(0)
+#   - Overshoot termination at 5 cm kept (user requirement)
+#
+# Run 1 (push_b11_brake):        brake=-500  (moderate)
+# Run 2 (push_b11_brake_strong): brake=-800  (stronger)
+# Run 3 (push_b11_reach_brake):  brake=-500 + small reaching hint (weight=2)
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: simplified + moderate brake ─────────────────────────────────────
+  # 4 core rewards from b10, plus continuous past-goal penalty.
+  # -500 weight: 1 cm past goal = -5/step, felt every step — not discounted.
+
+  - run_name: push_b11_brake
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    # 1. Constant proximity signal when EE is within 8 cm of cube
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    # 2. One-time 2 cm milestone bonus toward goal
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    # 3. Penalty for EE above cube height
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    # 4. Large success bonus
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    # Brake: continuous per-step penalty once cube passes goal_x
+    cube_past_goal_weight:        -500.0
+    # Overshoot reset at 5 cm (user requirement)
+    overshoot_m:                  0.05
+    # Anti-exploit
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    # All other shaped terms OFF
+    reaching_weight:              0.0
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    overshoot_penalty:            0.0
+    gripper_closed_weight:        0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 2: simplified + stronger brake ─────────────────────────────────────
+  # Same design but brake=-800: 1 cm past goal = -8/step.
+  # Stronger signal should push the policy to stop even earlier.
+
+  - run_name: push_b11_brake_strong
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    cube_past_goal_weight:        -800.0
+    overshoot_m:                  0.05
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    reaching_weight:              0.0
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    overshoot_penalty:            0.0
+    gripper_closed_weight:        0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0
+
+  # ── Run 3: simplified + brake + small reaching hint ─────────────────────────
+  # Adds reaching_weight=2 (tanh std=0.25) as a long-range navigation signal.
+  # b10_simple had 25% timeout — some envs never reach the cube at all.
+  # A gentle reaching hint may convert those timeouts to attempts.
+
+  - run_name: push_b11_reach_brake
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    contact_weight:               1.5
+    contact_threshold_m:          0.08
+    contact_sharpness:            20.0
+    new_best_weight:              25.0
+    new_best_std:                 0.15
+    new_best_milestone_m:         0.02
+    ee_above_cube_penalty_weight: -20.0
+    ee_above_cube_margin:         0.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    cube_past_goal_weight:        -500.0
+    overshoot_m:                  0.05
+    cube_on_table_min_height:     0.03
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    # Small tanh reaching as long-range navigation hint
+    reaching_weight:              2.0
+    reaching_std:                 0.25
+    gripper_alignment_weight:     0.0
+    ee_height_weight:             0.0
+    cube_goal_distance_weight:    0.0
+    cube_progress_weight:         0.0
+    overshoot_penalty:            0.0
+    gripper_closed_weight:        0.0
+    action_rate:                  0.0
+    joint_vel:                    0.0

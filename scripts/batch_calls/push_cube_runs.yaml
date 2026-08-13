@@ -1,0 +1,109 @@
+# Push Cube training runs — Batch 7 (overshoot termination + no-pick).
+#
+# BATCH 6 STATUS: push_b6_nopick running — 6.1% success at iter 970.
+#   Lift penalty working (barely fires), no picking observed.
+#   25% drop rate — arm pushing cube off side edge.
+#
+# NEW: overshoot termination (object_overshot_goal_x)
+#   Ends the episode immediately when cube_x > goal_x + 0.05 m.
+#   Paired with a large negative reward (overshoot_penalty) so the policy
+#   learns that over-pushing is worse than stopping short.
+#   This also solves the side-edge drop problem: pushing sideways overshoots
+#   in the push axis and/or drops, both of which now terminate with penalty.
+#
+# NOTE: object_overshot termination is ALWAYS active (default overshoot_m=0.05).
+#   Even batch 6 runs (push_b6_closed, push_b6_full) get the termination since
+#   it is wired into the env cfg.  This YAML adds the matching penalty reward.
+#
+# Run 1: batch-6-nopick baseline + overshoot penalty (penalty reward now enabled)
+# Run 2: + gripper-closed reward
+# Run 3: + alignment shaping
+
+task: Isaac-RPD-PushCube-Franka-IK-Rel-v0
+
+runs:
+
+  # ── Run 1: lift penalty + overshoot penalty ────────────────────────────────
+  # Same as push_b6_nopick but with the overshoot penalty reward enabled.
+  # overshoot_penalty=-200 matches the magnitude of success_bonus=500 at the
+  # episode level — failure is clearly worse than a timeout.
+
+  - run_name: push_b7_overshoot
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    reaching_weight:              8.0
+    reaching_std:                 0.25
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    20.0
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0
+    gripper_alignment_weight:     0.0
+    gripper_closed_weight:        0.0
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05    # terminate when cube_x > goal_x + 5 cm
+    overshoot_penalty:            -200.0  # one-shot penalty on overshoot terminal step
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+    collapse_detection:           false
+
+  # ── Run 2: + gripper-closed reward ────────────────────────────────────────
+  # Adds gripper_closed reward so the flat-push approach is rewarded.
+
+  - run_name: push_b7_closed
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    reaching_weight:              8.0
+    reaching_std:                 0.25
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    20.0
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0
+    gripper_alignment_weight:     0.0
+    gripper_closed_weight:        3.0
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    overshoot_penalty:            -200.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+    collapse_detection:           false
+
+  # ── Run 3: + alignment shaping ────────────────────────────────────────────
+  # Adds gripper_behind_cube alignment to direct approach angle.
+  # alignment_std=0.15 so the reward peaks within 15 cm of the cube.
+
+  - run_name: push_b7_full
+    seed: 42
+    num_envs: 4096
+    max_iterations: 2000
+    video: false
+    episode_length_s:             10.0
+    reaching_weight:              6.0
+    reaching_std:                 0.25
+    cube_on_table_min_height:     0.03
+    cube_goal_distance_weight:    20.0
+    cube_goal_distance_std:       0.25
+    cube_progress_weight:         0.0
+    gripper_alignment_weight:     4.0
+    alignment_std:                0.15
+    gripper_closed_weight:        3.0
+    cube_max_height:              0.07
+    cube_lift_penalty:            -20.0
+    overshoot_m:                  0.05
+    overshoot_penalty:            -200.0
+    success_bonus:                500.0
+    goal_threshold:               0.03
+    action_rate:                  0.0
+    joint_vel:                    0.0
+    collapse_detection:           false
